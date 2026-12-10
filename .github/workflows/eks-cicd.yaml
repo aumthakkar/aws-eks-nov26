@@ -1,0 +1,113 @@
+name: EKS Cluster CI/CD Pipeline
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Choose Terraform action
+        default: destroy
+        required: true
+        type: choice
+        options:
+          - apply
+          - destroy
+
+env:
+  TF_VERSION: "1.17.3"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup AWS Access
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          aws-region: ${{ secrets.aws_region }}
+          aws-access-key-id: ${{ secrets.aws-access-key-id }}
+          aws-secret-access-key: ${{ secrets.aws-secret-access-key }}
+
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Terraform Initialise, Validate & Plan
+        run: |
+          terraform init -input=false
+          terraform validate
+          terraform plan -out=tfplan
+
+      - name: Upload tfplan file to GitHub
+        uses: actions/upload-artifact@v7
+        with:
+          name: tfplan            
+          path: tfplan
+
+  apply:
+    if: ${{ inputs.action == 'apply' }}
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: apply-approval
+    steps:
+      - name: Setup AWS Access
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          aws-region: ${{ secrets.aws_region }}
+          aws-access-key-id: ${{ secrets.aws-access-key-id }}
+          aws-secret-access-key: ${{ secrets.aws-secret-access-key }}
+
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Download Artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: tfplan
+          path: .
+
+      - name: Terraform init and apply
+        run: |
+          terraform init -input=false
+          terraform apply -auto-approve tfplan
+
+  destroy:
+    if: ${{ inputs.action == 'destroy' }}
+    runs-on: ubuntu-latest
+    environment: destroy-approval
+    steps:
+      - name: Setup AWS Access
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          aws-region: ${{ secrets.aws_region }}
+          aws-access-key-id: ${{ secrets.aws-access-key-id }}
+          aws-secret-access-key: ${{ secrets.aws-secret-access-key }}
+
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Terraform destroy
+        run: |
+          terraform init -input=false
+          terraform destroy -auto-approve 
+
+
+
