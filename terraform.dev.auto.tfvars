@@ -16,7 +16,7 @@ cluster_service_ipv4_cidr = "172.20.0.0/16"
 
 eks_endpoint_private_access = true
 eks_endpoint_public_access = true
-eks_cluster_public_access_cidrs = "0.0.0.0/0"
+eks_cluster_public_access_cidrs = ["0.0.0.0/0"]
 
 node_group_ami_type       = "AL2023_ARM_64_STANDARD"
 node_group_capacity_type  = "ON_DEMAND"
